@@ -20,7 +20,7 @@ download(){
   local path="$1"
   mkdir -p "$WORK/$(dirname "$path")"
   echo "Download: $path"
-  curl --fail --location --silent --show-error --retry 3 --retry-delay 2 "$BASE/$path" -o "$WORK/$path"
+  curl --fail --location --silent --show-error --retry 3 --retry-delay 2 -H "Cache-Control: no-cache" "$BASE/$path?nocache=$(date +%s%N)" -o "$WORK/$path"
 }
 download install_proxmox.sh
 download server/onedance_server.py.gz.b64
