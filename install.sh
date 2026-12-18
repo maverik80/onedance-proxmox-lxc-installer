@@ -23,6 +23,7 @@ download(){
   curl --fail --location --silent --show-error --retry 3 --retry-delay 2 -H "Cache-Control: no-cache" "$BASE/$path?nocache=$(date +%s%N)" -o "$WORK/$path"
 }
 download install_proxmox.sh
+grep -q 'ACTIVE_STORES' "$WORK/install_proxmox.sh" || { echo "Installer scaricato non aggiornato/incompleto: interrompo." >&2; exit 1; }
 download server/onedance_server.py.gz.b64
 download server/requirements.txt
 download scripts/onedance-backup
