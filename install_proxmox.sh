@@ -18,18 +18,36 @@ read -r -p "ID nuovo container [$DEFAULT_CTID]: " CTID; CTID=${CTID:-$DEFAULT_CT
 [[ ! -e "/etc/pve/lxc/$CTID.conf" ]] || fail "CTID già utilizzato."
 read -r -p "Hostname [$DEFAULT_HOSTNAME]: " HOSTNAME; HOSTNAME=${HOSTNAME:-$DEFAULT_HOSTNAME}
 [[ "$HOSTNAME" =~ ^[A-Za-z0-9][A-Za-z0-9.-]{0,62}$ ]] || fail "Hostname non valido."
-mapfile -t ACTIVE_STORES < <(pvesm status | awk 'NR>1 && $3=="active"{print $1}')
-(( ${#ACTIVE_STORES[@]} > 0 )) || fail "Nessuno storage Proxmox attivo. Controllare pvesm status."
+mapfile -t ACTIVE_STORES < <(pvesm status | awk 'NR>1 && $3=="active" {print $1}')
+if [ "${#ACTIVE_STORES[@]}" -eq 0 ]; then
+  echo "Output pvesm status:"
+  pvesm status || true
+  fail "Nessuno storage Proxmox attivo."
+fi
 ROOT_STORES=()
+TPL_STORES=()
 for store in "${ACTIVE_STORES[@]}"; do
-  CFG="$(pvesm config "$store" 2>/dev/null || true)"
-  if grep -Eq '^content[[:space:]]+.*(^|[,[:space:]])rootdir([,[:space:]]|$)' <<<"$CFG"; then ROOT_STORES+=("$store"); fi
+  CONTENTS="$(awk -v wanted="$store" '
+    /^[^[:space:]]/ {
+      type=$1
+      sub(/:$/, "", type)
+      inside=(type==wanted)
+      next
+    }
+    inside && $1=="content" { print $2 }
+  ' /etc/pve/storage.cfg)"
+  case ",${CONTENTS//[[:space:]]/}," in
+    *",rootdir,"*) ROOT_STORES+=("$store");;
+  esac
+  case ",${CONTENTS//[[:space:]]/}," in
+    *",vztmpl,"*) TPL_STORES+=("$store");;
+  esac
 done
-if (( ${#ROOT_STORES[@]} == 0 )); then
+if [ "${#ROOT_STORES[@]}" -eq 0 ]; then
   echo "Storage attivi rilevati: ${ACTIVE_STORES[*]}"
-  echo "Nessuno dichiara content rootdir in /etc/pve/storage.cfg."
-  echo "Per vedere la configurazione eseguire: pvesm status; cat /etc/pve/storage.cfg"
-  fail "Abilitare il contenuto rootdir su uno storage idoneo (Datacenter > Storage > Edit > Content) e rilanciare."
+  echo "Contenuti configurati in /etc/pve/storage.cfg:"
+  cat /etc/pve/storage.cfg
+  fail "Nessuno storage attivo abilita rootdir. Abilitare 'Container' nel contenuto dello storage."
 fi
 echo "Storage rootdir: ${ROOT_STORES[*]}"
 read -r -p "Storage disco [${ROOT_STORES[0]}]: " ROOT_STORE; ROOT_STORE=${ROOT_STORE:-${ROOT_STORES[0]}}
