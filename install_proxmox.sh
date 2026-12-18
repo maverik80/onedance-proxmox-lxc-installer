@@ -18,13 +18,28 @@ read -r -p "ID nuovo container [$DEFAULT_CTID]: " CTID; CTID=${CTID:-$DEFAULT_CT
 [[ ! -e "/etc/pve/lxc/$CTID.conf" ]] || fail "CTID già utilizzato."
 read -r -p "Hostname [$DEFAULT_HOSTNAME]: " HOSTNAME; HOSTNAME=${HOSTNAME:-$DEFAULT_HOSTNAME}
 [[ "$HOSTNAME" =~ ^[A-Za-z0-9][A-Za-z0-9.-]{0,62}$ ]] || fail "Hostname non valido."
-mapfile -t ROOT_STORES < <(pvesm status -content rootdir | awk 'NR>1 && $3=="active"{print $1}')
-( ${#ROOT_STORES[@]} > 0 ) || fail "Nessuno storage rootdir attivo."
+mapfile -t ACTIVE_STORES < <(pvesm status | awk 'NR>1 && $3=="active"{print $1}')
+(( ${#ACTIVE_STORES[@]} > 0 )) || fail "Nessuno storage Proxmox attivo. Controllare pvesm status."
+ROOT_STORES=()
+for store in "${ACTIVE_STORES[@]}"; do
+  CFG="$(pvesm config "$store" 2>/dev/null || true)"
+  if grep -Eq '^content[[:space:]]+.*(^|[,[:space:]])rootdir([,[:space:]]|$)' <<<"$CFG"; then ROOT_STORES+=("$store"); fi
+done
+if (( ${#ROOT_STORES[@]} == 0 )); then
+  echo "Storage attivi rilevati: ${ACTIVE_STORES[*]}"
+  echo "Nessuno dichiara content rootdir in /etc/pve/storage.cfg."
+  echo "Per vedere la configurazione eseguire: pvesm status; cat /etc/pve/storage.cfg"
+  fail "Abilitare il contenuto rootdir su uno storage idoneo (Datacenter > Storage > Edit > Content) e rilanciare."
+fi
 echo "Storage rootdir: ${ROOT_STORES[*]}"
 read -r -p "Storage disco [${ROOT_STORES[0]}]: " ROOT_STORE; ROOT_STORE=${ROOT_STORE:-${ROOT_STORES[0]}}
 printf '%s\n' "${ROOT_STORES[@]}" | grep -Fxq "$ROOT_STORE" || fail "Storage disco non valido."
-mapfile -t TPL_STORES < <(pvesm status -content vztmpl | awk 'NR>1 && $3=="active"{print $1}')
-( ${#TPL_STORES[@]} > 0 ) || fail "Nessuno storage con contenuto vztmpl attivo."
+TPL_STORES=()
+for store in "${ACTIVE_STORES[@]}"; do
+  CFG="$(pvesm config "$store" 2>/dev/null || true)"
+  if grep -Eq '^content[[:space:]]+.*(^|[,[:space:]])vztmpl([,[:space:]]|$)' <<<"$CFG"; then TPL_STORES+=("$store"); fi
+done
+(( ${#TPL_STORES[@]} > 0 )) || fail "Nessuno storage attivo abilita il contenuto vztmpl. Abilitarlo su uno storage idoneo."
 echo "Storage template: ${TPL_STORES[*]}"
 read -r -p "Storage template [${TPL_STORES[0]}]: " TPL_STORE; TPL_STORE=${TPL_STORE:-${TPL_STORES[0]}}
 printf '%s\n' "${TPL_STORES[@]}" | grep -Fxq "$TPL_STORE" || fail "Storage template non valido."
