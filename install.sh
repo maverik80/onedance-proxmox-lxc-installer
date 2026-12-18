@@ -42,4 +42,4 @@ if command -v python3 >/dev/null 2>&1; then
 fi
 rm -f "$WORK/server/onedance_server.py.gz.b64" "$WORK/server/onedance_server.py.gz"
 echo "Controlli preliminari superati. Avvio procedura guidata."
-exec bash "$WORK/install_proxmox.sh"
+bash "$WORK/install_proxmox.sh"
