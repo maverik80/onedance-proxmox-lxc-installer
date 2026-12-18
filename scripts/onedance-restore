@@ -8,6 +8,7 @@ tar -tzf "$ARCHIVE" >/dev/null
 read -r -p "Ripristinare $ARCHIVE? I dati correnti saranno sovrascritti. [s/N]: " OK
 [[ "$OK" =~ ^[sS]([iI])?$ ]] || exit 0
 systemctl stop onedance.service
+trap 'systemctl start onedance.service >/dev/null 2>&1 || true' EXIT
 tar -xzf "$ARCHIVE" -C /
 chown -R onedance:onedance /var/lib/onedance
 chown root:onedance /opt/onedance/server/onedance_server.py
@@ -16,3 +17,4 @@ chmod 0640 /etc/onedance/server.env
 systemctl start onedance.service
 sleep 2
 curl -fsS http://127.0.0.1:8765/health
+trap - EXIT
