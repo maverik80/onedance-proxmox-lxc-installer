@@ -52,12 +52,11 @@ fi
 echo "Storage rootdir: ${ROOT_STORES[*]}"
 read -r -p "Storage disco [${ROOT_STORES[0]}]: " ROOT_STORE; ROOT_STORE=${ROOT_STORE:-${ROOT_STORES[0]}}
 printf '%s\n' "${ROOT_STORES[@]}" | grep -Fxq "$ROOT_STORE" || fail "Storage disco non valido."
-TPL_STORES=()
-for store in "${ACTIVE_STORES[@]}"; do
-  CFG="$(pvesm config "$store" 2>/dev/null || true)"
-  if grep -Eq '^content[[:space:]]+.*(^|[,[:space:]])vztmpl([,[:space:]]|$)' <<<"$CFG"; then TPL_STORES+=("$store"); fi
-done
-(( ${#TPL_STORES[@]} > 0 )) || fail "Nessuno storage attivo abilita il contenuto vztmpl. Abilitarlo su uno storage idoneo."
+if [ "${#TPL_STORES[@]}" -eq 0 ]; then
+  echo "Storage attivi: ${ACTIVE_STORES[*]}"
+  cat /etc/pve/storage.cfg
+  fail "Nessuno storage attivo abilita il contenuto vztmpl. Abilitare 'VZDump backup file'/'Container template' sullo storage directory."
+fi
 echo "Storage template: ${TPL_STORES[*]}"
 read -r -p "Storage template [${TPL_STORES[0]}]: " TPL_STORE; TPL_STORE=${TPL_STORE:-${TPL_STORES[0]}}
 printf '%s\n' "${TPL_STORES[@]}" | grep -Fxq "$TPL_STORE" || fail "Storage template non valido."
