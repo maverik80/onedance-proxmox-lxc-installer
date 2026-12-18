@@ -29,9 +29,7 @@ TPL_STORES=()
 for store in "${ACTIVE_STORES[@]}"; do
   CONTENTS="$(awk -v wanted="$store" '
     /^[^[:space:]]/ {
-      type=$1
-      sub(/:$/, "", type)
-      inside=(type==wanted)
+      inside=($2==wanted)
       next
     }
     inside && $1=="content" { print $2 }
